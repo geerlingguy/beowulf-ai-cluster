@@ -69,8 +69,7 @@
           --prompt "Hello world"
           --steps 256
           --max-seq-len 4096
-          --nthreads 1
-          --gpu-index 0
+          {{ dllama_bench_opts | default('--nthreads 1 --gpu-index 0') }}
           --workers {{ dllama_worker_nodes }}
         chdir: "{{ working_dir }}/distributed-llama"
       register: dllama_full_benchmark_run
