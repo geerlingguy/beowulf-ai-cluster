@@ -76,3 +76,9 @@ dllama_build_environment:
 dllama_test_model: "llama3_2_1b_instruct_q40"
 dllama_worker_start_command: "{{ working_dir }}/distributed-llama/dllama worker --port 9999 --nthreads 1 --gpu-index 0"
 dllama_worker_port: '9999'
+
+# Options for the root node when running the cluster benchmark. To run on the CPU
+# instead of a GPU, set `dllama_build_environment` to `{}`, remove `--gpu-index`
+# here and in `dllama_worker_start_command`, and set `--nthreads` in both to the
+# number of CPU cores, e.g. "--nthreads 4".
+dllama_bench_opts: "--nthreads 1 --gpu-index 0"
