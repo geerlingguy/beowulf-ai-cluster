@@ -52,36 +52,41 @@
       when: dllama_worker_service is changed
       become: true
 
-    - name: Ensure dllama-worker is running (excepting the root node).
-      service:
-        name: dllama-worker
-        state: started
-      become: true
-      when: inventory_hostname != dllama_root_node
+    - name: Run distributed-llama cluster benchmark and stop dllama-worker afterwards.
+      block:
+        - name: Flush handlers before running the benchmark.
+          ansible.builtin.meta: flush_handlers
 
-    - name: Run benchmark across all nodes from root node.
-      ansible.builtin.shell:
-        cmd: >-
-          ./dllama inference
-          --model models/{{ dllama_test_model }}/dllama_model_{{ dllama_test_model }}.m
-          --tokenizer models/{{ dllama_test_model }}/dllama_tokenizer_{{ dllama_test_model }}.t
-          --buffer-float-type q80
-          --prompt "Hello world"
-          --steps 256
-          --max-seq-len 4096
-          {{ dllama_bench_opts | default('--nthreads 1 --gpu-index 0') }}
-          --workers {{ dllama_worker_nodes }}
-        chdir: "{{ working_dir }}/distributed-llama"
-      register: dllama_full_benchmark_run
-      run_once: true
-      delegate_to: "{{ dllama_root_node }}"
+        - name: Ensure dllama-worker is running (excepting the root node).
+          service:
+            name: dllama-worker
+            state: started
+          become: true
+          when: inventory_hostname != dllama_root_node
 
-    - name: Output the results.
-      debug: var=dllama_full_benchmark_run.stdout
-      run_once: true
+        - name: Run benchmark across all nodes from root node.
+          ansible.builtin.shell:
+            cmd: >-
+              ./dllama inference
+              --model models/{{ dllama_test_model }}/dllama_model_{{ dllama_test_model }}.m
+              --tokenizer models/{{ dllama_test_model }}/dllama_tokenizer_{{ dllama_test_model }}.t
+              --buffer-float-type q80
+              --prompt "Hello world"
+              --steps 256
+              --max-seq-len 4096
+              {{ dllama_bench_opts | default('--nthreads 1 --gpu-index 0') }}
+              --workers {{ dllama_worker_nodes }}
+            chdir: "{{ working_dir }}/distributed-llama"
+          register: dllama_full_benchmark_run
+          run_once: true
+          delegate_to: "{{ dllama_root_node }}"
 
-    - name: Ensure dllama-worker is stopped.
-      service:
-        name: dllama-worker
-        state: stopped
-      become: true
+        - name: Output the results.
+          debug: var=dllama_full_benchmark_run.stdout
+          run_once: true
+      always:
+        - name: Ensure dllama-worker is stopped.
+          service:
+            name: dllama-worker
+            state: stopped
+          become: true

@@ -54,29 +54,34 @@
       when: llama_rpc_exporter_service is changed
       become: true
 
-    - name: Ensure llama-rpc is running.
-      service:
-        name: llama-rpc
-        state: started
-      become: true
+    - name: Run llama.cpp cluster benchmark and stop llama-rpc afterwards.
+      block:
+        - name: Flush handlers before running the benchmark.
+          ansible.builtin.meta: flush_handlers
 
-    - name: Run benchmark across all nodes from first node.
-      ansible.builtin.command:
-        cmd: >
-          build/bin/llama-bench
-          -m "models/{{ llama_test_model.filename }}"
-          {{ llama_bench_opts }}
-          --rpc {{ llama_rpc_hosts }}
-        chdir: "{{ working_dir }}/llama.cpp"
-      register: llama_full_benchmark_run
-      run_once: true
+        - name: Ensure llama-rpc is running.
+          service:
+            name: llama-rpc
+            state: started
+          become: true
 
-    - name: Output the results.
-      debug: var=llama_full_benchmark_run.stdout
-      run_once: true
+        - name: Run benchmark across all nodes from first node.
+          ansible.builtin.command:
+            cmd: >
+              build/bin/llama-bench
+              -m "models/{{ llama_test_model.filename }}"
+              {{ llama_bench_opts }}
+              --rpc {{ llama_rpc_hosts }}
+            chdir: "{{ working_dir }}/llama.cpp"
+          register: llama_full_benchmark_run
+          run_once: true
 
-    - name: Ensure llama-rpc is stopped.
-      service:
-        name: llama-rpc
-        state: stopped
-      become: true
+        - name: Output the results.
+          debug: var=llama_full_benchmark_run.stdout
+          run_once: true
+      always:
+        - name: Ensure llama-rpc is stopped.
+          service:
+            name: llama-rpc
+            state: stopped
+          become: true
